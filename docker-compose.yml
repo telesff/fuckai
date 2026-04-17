@@ -1,0 +1,55 @@
+# ===========================================
+# GLPS AI - Docker Compose Configuration
+# ===========================================
+# Usage: docker-compose up -d
+
+version: '3.8'
+
+services:
+  # Main Application
+  app:
+    build: .
+    container_name: glps-ai
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-password}@db:5432/glpsai
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - ADMIN_TELEGRAM_ID=${ADMIN_TELEGRAM_ID}
+      - SESSION_SECRET=${SESSION_SECRET}
+      - SENDGRID_API_KEY=${SENDGRID_API_KEY:-}
+      - APP_URL=${APP_URL:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - glps-network
+
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    container_name: glps-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-password}
+      - POSTGRES_DB=glpsai
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - glps-network
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  glps-network:
+    driver: bridge
